@@ -1,0 +1,18 @@
+# Virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Scan reports (target ka data public na ho)
+recon_*.json
+*.json
+
+# Secrets (agar kabhi key ya token use karein)
+.env
+
+# Editor files
+.vscode/
+.idea/
