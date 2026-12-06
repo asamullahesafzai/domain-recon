@@ -39,12 +39,16 @@ COMMON_SUBS = [
     "cpanel", "autodiscover", "status",
 ]
 
-resolver = dns.resolver.Resolver()
-resolver.timeout = 3
-resolver.lifetime = 5
-
 
 def log(msg):
+    print(msg, flush=True)
+
+
+def _make_resolver():
+    r = dns.resolver.Resolver()
+    r.timeout = 3
+    r.lifetime = 5
+    return r
     print(msg, flush=True)
 
 
@@ -59,7 +63,8 @@ def clean_domain(raw):
 # ------------------------------------------------------------------ DNS
 def dns_lookup(name, rtype):
     try:
-        return [r.to_text() for r in resolver.resolve(name, rtype)]
+        r = _make_resolver()
+        return [record.to_text() for record in r.resolve(name, rtype)]
     except Exception:
         return []
 
@@ -136,16 +141,7 @@ def crtsh_subdomains(domain):
 
 
 def resolves(host):
-    # Per-call resolver: dns.resolver.Resolver() is not guaranteed thread-safe when shared.
-    r = dns.resolver.Resolver()
-    r.timeout = 3
-    r.lifetime = 5
-    ips = []
-    for rtype in ("A", "AAAA"):
-        try:
-            ips.extend([ans.to_text() for ans in r.resolve(host, rtype)])
-        except Exception:
-            pass
+    ips = dns_lookup(host, "A") + dns_lookup(host, "AAAA")
     return host, ips
 
 
@@ -260,6 +256,11 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+
 
 
 
