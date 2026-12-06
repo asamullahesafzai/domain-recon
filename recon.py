@@ -49,7 +49,6 @@ def _make_resolver():
     r.timeout = 3
     r.lifetime = 5
     return r
-    print(msg, flush=True)
 
 
 def clean_domain(raw):
@@ -256,6 +255,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
