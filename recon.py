@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 Domain Recon Tool (no API key needed)
 -------------------------------------
@@ -39,13 +39,16 @@ COMMON_SUBS = [
     "cpanel", "autodiscover", "status",
 ]
 
-resolver = dns.resolver.Resolver()
-resolver.timeout = 3
-resolver.lifetime = 5
-
 
 def log(msg):
     print(msg, flush=True)
+
+
+def _make_resolver():
+    r = dns.resolver.Resolver()
+    r.timeout = 3
+    r.lifetime = 5
+    return r
 
 
 def clean_domain(raw):
@@ -59,7 +62,8 @@ def clean_domain(raw):
 # ------------------------------------------------------------------ DNS
 def dns_lookup(name, rtype):
     try:
-        return [r.to_text() for r in resolver.resolve(name, rtype)]
+        r = _make_resolver()
+        return [record.to_text() for record in r.resolve(name, rtype)]
     except Exception:
         return []
 
@@ -74,13 +78,13 @@ def email_security(domain, records):
     dmarc = [t for t in dns_lookup(f"_dmarc.{domain}", "TXT") if "v=DMARC1" in t]
     notes = []
     if not spf:
-        notes.append("SPF record nahi mila (email spoofing ka risk)")
+        notes.append("SPF record not found (email spoofing risk)")
     elif "+all" in txt:
-        notes.append("SPF me '+all' hai: bohat kamzor setting")
+        notes.append("SPF uses '+all' (very weak setting)")
     if not dmarc:
-        notes.append("DMARC record nahi mila")
+        notes.append("DMARC record not found")
     elif "p=none" in dmarc[0]:
-        notes.append("DMARC policy 'p=none' hai: sirf monitoring, block nahi")
+        notes.append("DMARC policy 'p=none' (monitoring only, not enforced)")
     return {"spf": spf, "dmarc": dmarc, "notes": notes}
 
 
@@ -131,7 +135,7 @@ def crtsh_subdomains(domain):
                         found.add(name)
             return sorted(found)
         except Exception as exc:
-            log(f"  crt.sh attempt {attempt + 1}/3 fail: {exc}")
+            log(f"  crt.sh attempt {attempt + 1}/3 failed: {exc}")
     return []
 
 
@@ -147,7 +151,7 @@ def has_wildcard(domain):
 
 def brute_force(domain, wordlist):
     if has_wildcard(domain):
-        log("  Wildcard DNS mila: brute force skip (sab kuch resolve hota hai).")
+        log("  Wildcard DNS detected: skipping brute force (all names resolve).")
         return []
     hosts = [f"{w}.{domain}" for w in wordlist]
     with ThreadPoolExecutor(max_workers=30) as ex:
@@ -181,20 +185,20 @@ def main():
     ap = argparse.ArgumentParser(description="Domain recon (no API key)")
     ap.add_argument("domain", help="e.g. example.com")
     ap.add_argument("--brute", action="store_true", help="active subdomain guessing")
-    ap.add_argument("-w", "--wordlist", help="custom wordlist file (ek line = ek naam)")
-    ap.add_argument("--no-http", action="store_true", help="HTTP probe skip karo")
-    ap.add_argument("--max-hosts", type=int, default=100, help="HTTP probe ki limit")
-    ap.add_argument("-o", "--out", help="JSON report ka naam")
+    ap.add_argument("-w", "--wordlist", help="custom wordlist file (one name per line)")
+    ap.add_argument("--no-http", action="store_true", help="skip HTTP probe")
+    ap.add_argument("--max-hosts", type=int, default=100, help="max hosts to probe over HTTP")
+    ap.add_argument("-o", "--out", help="JSON report file name")
     ap.add_argument("--confirm-authorized", action="store_true",
-                    help="--brute ke liye zaroori: aapke paas ijazat hai")
+                    help="required for --brute: confirm you are authorized to test the target")
     args = ap.parse_args()
 
     domain = clean_domain(args.domain)
     if not domain:
-        sys.exit("Domain sahi nahi hai. Example: example.com")
+        sys.exit("Invalid domain. Example: example.com")
     if args.brute and not args.confirm_authorized:
-        sys.exit("--brute active scan hai. --confirm-authorized lagayein "
-                 "(sirf apne ya ijazat wale domains).")
+        sys.exit("--brute is an active scan. Re-run with --confirm-authorized "
+                 "(only for domains you own or have explicit permission to test).")
 
     report = {"domain": domain, "scanned_at": datetime.now().isoformat(timespec="seconds")}
 
@@ -206,7 +210,7 @@ def main():
 
     log("\n[2/5] Email security (SPF/DMARC)")
     report["email_security"] = email_security(domain, report["dns"])
-    for n in report["email_security"]["notes"] or ["SPF aur DMARC maujood hain"]:
+    for n in report["email_security"]["notes"] or ["SPF and DMARC records are present"]:
         log(f"  - {n}")
 
     log("\n[3/5] WHOIS")
@@ -216,20 +220,20 @@ def main():
 
     log("\n[4/5] Subdomains (crt.sh certificate logs)")
     subs = set(crtsh_subdomains(domain))
-    log(f"  crt.sh se mile: {len(subs)}")
+    log(f"  From crt.sh: {len(subs)}")
     if args.brute:
         words = COMMON_SUBS
         if args.wordlist:
             with open(args.wordlist, encoding="utf-8") as f:
                 words = [w.strip().lower() for w in f if w.strip()]
-        log(f"  Brute force: {len(words)} naam try ho rahe hain...")
+        log(f"  Brute force: trying {len(words)} names...")
         b = brute_force(domain, words)
-        log(f"  Brute se mile: {len(b)}")
+        log(f"  From brute force: {len(b)}")
         subs.update(b)
     subs.add(domain)
     live = resolve_all(sorted(subs))
     report["subdomains"] = {h: ips for h, ips in sorted(live.items())}
-    log(f"  Live (resolve hone wale): {len(live)}")
+    log(f"  Live (resolved): {len(live)}")
     for h, ips in sorted(live.items()):
         log(f"  {h:<45} {', '.join(ips[:3])}")
 
@@ -251,3 +255,12 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+
+
+
+
+

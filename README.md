@@ -1,4 +1,4 @@
-# domain-recon
+﻿# domain-recon
 
 A lightweight Python command-line tool for domain reconnaissance. It gathers DNS records, WHOIS data, email security posture, and subdomains in a single run, with **no API keys or paid services required**.
 
@@ -91,15 +91,15 @@ The values below are illustrative.
   NS     ns1.example.com.
 
 [2/5] Email security (SPF/DMARC)
-  - DMARC policy 'p=none' hai: sirf monitoring, block nahi
+  - DMARC policy 'p=none' is present (monitoring only, not enforced)
 
 [3/5] WHOIS
   Registrar: Example Registrar, Inc.
   Creation Date: 2015-04-12T09:30:00Z
 
 [4/5] Subdomains (crt.sh certificate logs)
-  crt.sh se mile: 12
-  Live (resolve hone wale): 9
+  From crt.sh: 12
+  Live (resolved): 9
 
 [5/5] HTTP probe (9 hosts)
   200  https://www.example.com    nginx    Example Domain
@@ -133,3 +133,5 @@ Use this tool only on domains you own or have explicit written permission to ass
 ## Author
 
 Asamullah ([@asamullahesafzai](https://github.com/asamullahesafzai))
+
+
